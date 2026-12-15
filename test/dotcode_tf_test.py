@@ -68,6 +68,45 @@ class DotcodeGeneratorTest(unittest.TestCase):
 
         self.assertEqual(graph, 'foo')
 
+    def _frame(self, parent):
+        return {'parent': parent,
+                'broadcaster': 'broadcaster',
+                'rate': 10.0,
+                'buffer_length': 1.0,
+                'most_recent_transform': 0.0,
+                'oldest_transform': 0.0}
+
+    def _generator(self):
+        gen = RosTfTreeDotcodeGenerator(0)
+        gen.dotcode_factory = Mock()
+        return gen
+
+    def test_generate_tree(self):
+        gen = self._generator()
+        data = {'odom': self._frame('map'), 'base_link': self._frame('odom')}
+        gen.generate(data, 42.0)
+        # two transforms, plus the invisible edge from the legend to the root
+        edges = gen.dotcode_factory.add_edge_to_graph.call_args_list
+        self.assertEqual(len(edges), 3)
+        self.assertEqual(edges[-1].args[2], 'map')
+        self.assertEqual(edges[-1].kwargs, {'style': 'invis'})
+
+    def test_generate_loop(self):
+        # a -> b and b -> a: there is no root, but the frames are still drawn
+        gen = self._generator()
+        data = {'a': self._frame('b'), 'b': self._frame('a')}
+        gen.generate(data, 42.0)
+        edges = gen.dotcode_factory.add_edge_to_graph.call_args_list
+        self.assertEqual(len(edges), 2)
+        self.assertEqual({(e.args[1], e.args[2]) for e in edges}, {('b', 'a'), ('a', 'b')})
+
+    def test_generate_no_data(self):
+        gen = self._generator()
+        gen.generate({}, 42.0)
+        gen.dotcode_factory.add_node_to_graph.assert_called_once()
+        self.assertEqual(
+            gen.dotcode_factory.add_node_to_graph.call_args.args[1], 'No tf data received')
+
 
 if __name__ == '__main__':
     unittest.main()

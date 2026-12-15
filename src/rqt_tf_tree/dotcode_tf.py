@@ -124,6 +124,9 @@ class RosTfTreeDotcodeGenerator(object):
             self.dotcode_factory.add_node_to_graph(graph, 'No tf data received')
             return graph
 
+        # A frame whose parent is not a child of any other frame. There is
+        # none when the frames form a loop.
+        root = None
         for frame_dict in data:
             tf_frame_values = data[frame_dict]
             if not tf_frame_values['parent'] in data:
@@ -148,10 +151,11 @@ class RosTfTreeDotcodeGenerator(object):
         # create legend before root node
         legend_label = '"Recorded at time: %s"' % str(timestamp)
         self.dotcode_factory.add_node_to_graph(graph, legend_label)
-        self.dotcode_factory.add_edge_to_graph(graph,
-                                               legend_label,
-                                               root,
-                                               style='invis')
+        if root is not None:
+            self.dotcode_factory.add_edge_to_graph(graph,
+                                                   legend_label,
+                                                   root,
+                                                   style='invis')
 
         # dot += ' subgraph cluster_legend { style=bold; color=black;'
         # dot += ' label ="view_frames Result";\n'
