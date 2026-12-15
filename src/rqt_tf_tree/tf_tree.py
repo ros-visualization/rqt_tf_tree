@@ -35,7 +35,7 @@ import os
 from ament_index_python import get_resource
 
 from python_qt_binding import loadUi
-from python_qt_binding.QtCore import QFile, QIODevice, QObject, Qt, Signal
+from python_qt_binding.QtCore import QFile, QIODevice, QObject, Qt, QTimer, Signal
 from python_qt_binding.QtGui import QIcon, QImage, QPainter
 from python_qt_binding.QtSvg import QSvgGenerator
 from python_qt_binding.QtWidgets import QFileDialog, QGraphicsScene, QWidget
@@ -53,6 +53,11 @@ class RosTfTree(QObject):
 
     _deferred_fit_in_view = Signal()
 
+    # Time to receive transforms before the first drawing.
+    INITIAL_LISTEN_DURATION_MS = 1000
+    # Maximum time to wait for the tf2_frames service.
+    SERVICE_TIMEOUT_S = 2.0
+
     def __init__(self, context):
         super(RosTfTree, self).__init__(context)
         self.initialized = False
@@ -69,9 +74,14 @@ class RosTfTree(QObject):
         self.dotcode_factory = PydotFactory()
         # self.dotcode_factory = PygraphvizFactory()
         # generator builds rosgraph
-        self.dotcode_generator = RosTfTreeDotcodeGenerator()
+        # The first refresh is delayed with a timer instead of sleeping in the
+        # generator, so the GUI does not freeze while the transforms arrive.
+        self.dotcode_generator = RosTfTreeDotcodeGenerator(initial_listen_duration=0)
         self.tf2_buffer_ = tf2_ros.Buffer(node=self._node)
         self.tf2_listener_ = tf2_ros.TransformListener(self.tf2_buffer_, self._node)
+        # The buffer provides the tf2_frames service; create one client to it
+        # instead of a new one on every refresh.
+        self._tf2_frame_client = self._node.create_client(FrameGraph, 'tf2_frames')
 
         # dot_to_qt transforms into Qt elements using dot layout
         self.dot_to_qt = DotToQtGenerator()
@@ -132,7 +142,8 @@ class RosTfTree(QObject):
             instance_settings.value(
                 'highlight_connections_check_box_state', True) in [True, 'true'])
         self.initialized = True
-        self._refresh_tf_graph()
+        # Give the transforms some time to arrive before the first drawing.
+        QTimer.singleShot(self.INITIAL_LISTEN_DURATION_MS, self._refresh_tf_graph)
 
     def _clear_buffer(self):
         self.tf2_buffer_.clear()
@@ -144,18 +155,22 @@ class RosTfTree(QObject):
     def _refresh_tf_graph(self):
         if not self.initialized:
             return
-        self._update_graph_view(self._generate_dotcode())
+        dotcode = self._generate_dotcode()
+        if dotcode is not None:
+            self._update_graph_view(dotcode)
 
     def _generate_dotcode(self):
         force_refresh = self._force_refresh
         self._force_refresh = False
 
-        tf2_frame_client = self._node.create_client(FrameGraph, 'tf2_frames')
-        while not tf2_frame_client.wait_for_service(timeout_sec=1.0):
-            print('service not available, waiting again...')
+        # Do not block the GUI forever if the service is not available.
+        if not self._tf2_frame_client.wait_for_service(timeout_sec=self.SERVICE_TIMEOUT_S):
+            self._node.get_logger().warning(
+                "Service 'tf2_frames' not available, press Refresh to try again")
+            return None
 
         return self.dotcode_generator.generate_dotcode(dotcode_factory=self.dotcode_factory,
-                                                       tf2_frame_srv=tf2_frame_client,
+                                                       tf2_frame_srv=self._tf2_frame_client,
                                                        timer=self._node.get_clock(),
                                                        force_refresh=force_refresh)
 
