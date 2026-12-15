@@ -200,7 +200,7 @@ class RosTfTree(QObject):
                 return
 
         try:
-            fhandle = open(file_name, 'rb')
+            fhandle = open(file_name, 'r')
             dotcode = fhandle.read()
             fhandle.close()
         except IOError:

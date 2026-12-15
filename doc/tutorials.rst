@@ -167,3 +167,13 @@ The tree can be saved to share it, for example in a bug report.
       $ dot -Tpdf frames.dot -o frames.pdf
 
 5. Stop the script with ``Ctrl+C``.
+
+6. Start ``rqt_tf_tree`` again in the second terminal.
+   Now nothing publishes transforms, so it shows *No tf data received*.
+   Press *Load DOT* and open ``frames.dot``: the saved tree is shown again.
+
+   .. code-block:: console
+
+      $ ros2 run rqt_tf_tree rqt_tf_tree
+
+7. Stop ``rqt_tf_tree`` with ``Ctrl+C``.
