@@ -72,6 +72,10 @@ This usually means that a frame name is misspelled, or that a node that
 publishes a transform is not running.
 See :doc:`tutorials`.
 
+When two nodes publish opposite transforms, for example ``a`` to ``b`` and
+``b`` to ``a``, the frames form a loop, which is also drawn as such.
+TF needs a tree, so one of the two transforms must be removed.
+
 To look closer, turn the mouse wheel to zoom and drag the graph to move it.
 
 The toolbar
