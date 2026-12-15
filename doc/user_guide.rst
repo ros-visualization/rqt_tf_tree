@@ -80,9 +80,10 @@ The toolbar
 .. image:: images/toolbar.png
    :alt: The toolbar with numbered buttons.
 
-1. **Clear buffer**: forget all the transforms received so far, also the
-   static ones.
-   Press *Refresh* to see the result.
+1. **Clear buffer**: forget all the transforms received so far and draw the
+   tree again with the ones that are still published, including the static
+   ones.
+   Use it to remove frames whose publisher has stopped.
 2. **Refresh**: draw the tree again with the transforms in the buffer.
 3. **Highlight**: when the mouse is over a frame or an arrow, highlight its
    connections.

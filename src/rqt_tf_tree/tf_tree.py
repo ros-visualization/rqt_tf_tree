@@ -35,7 +35,7 @@ import os
 from ament_index_python import get_resource
 
 from python_qt_binding import loadUi
-from python_qt_binding.QtCore import QFile, QIODevice, QObject, Qt, Signal
+from python_qt_binding.QtCore import QFile, QIODevice, QObject, Qt, QTimer, Signal
 from python_qt_binding.QtGui import QIcon, QImage, QPainter
 from python_qt_binding.QtSvg import QSvgGenerator
 from python_qt_binding.QtWidgets import QFileDialog, QGraphicsScene, QWidget
@@ -52,6 +52,9 @@ from .dotcode_tf import RosTfTreeDotcodeGenerator
 class RosTfTree(QObject):
 
     _deferred_fit_in_view = Signal()
+
+    # Time to receive the transforms again after clearing the buffer.
+    CLEAR_BUFFER_REDRAW_DELAY_MS = 500
 
     def __init__(self, context):
         super(RosTfTree, self).__init__(context)
@@ -136,6 +139,12 @@ class RosTfTree(QObject):
 
     def _clear_buffer(self):
         self.tf2_buffer_.clear()
+        # Static transforms are received only once, when subscribing to
+        # /tf_static: subscribe again so that they are not lost.
+        self.tf2_listener_.unregister()
+        self.tf2_listener_ = tf2_ros.TransformListener(self.tf2_buffer_, self._node)
+        # Redraw once the transforms have arrived again.
+        QTimer.singleShot(self.CLEAR_BUFFER_REDRAW_DELAY_MS, self._update_tf_graph)
 
     def _update_tf_graph(self):
         self._force_refresh = True
